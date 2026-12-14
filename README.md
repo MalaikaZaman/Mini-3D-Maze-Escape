@@ -11,49 +11,73 @@ The player explores three maze levels, collects a key and reaches the exit befor
 **Features**
 
 .Three levels with different time limits (60, 40 and 30 seconds).
+
 . Keyboard movement and turning using W/S/A/D.
+
 . Key collection and locked-exit logic.
+
 . Console pseudo-3D ray-style view and 2D maze minimap.
+
 . Countdown timer, move counter and level progression.
+
 . Directional hint toggle using H.
+
 . Main menu, help screen, timeout screen and victory screen.
 
 
 **Controls**
 
 Key	Action
+
 W	Move forward
+
 S	Move backward
+
 A	Turn left
+
 D	Turn right
+
 H	Toggle hint
+
 Q	Return to main menu
 
 
 **Requirements**
 
 . Windows
+
 . Visual Studio with MASM build customization / MASM32 configured
+
 . 32-bit Win32/x86 target
+
 . Irvine32 library, including its include and library paths
 
 
 **Build and run**
 
 1. Open the Visual Studio solution/project included in this repository.
+   
 2. Select Debug and Win32/x86 (not x64).
+   
 3. Confirm the Irvine32 include and library paths are configured on your machine.
+   
 4. Ensure MazeEscape.asm and MazeSupport.asm are included as MASM source files.
+   
 5. Keep MazeSupport.inc beside the .asm files; it is included by the assembly sources and should not be compiled separately.
+    
 6. Build the solution, then run the project.
+    
 The project must be built and tested in a local MASM32/Irvine32 environment. Repository contents alone do not guarantee that another computer has the same toolchain paths configured.
 
 
 **Repository contents**
 
 . MazeEscape.asm: main game and original gameplay flow.
+
 . MazeSupport.asm: supplemental assembly routines and COAL language-feature examples.
-. MazeSupport.inc: shared declarations, macros, structures, and procedure prototypes.
+
+. MazeSupport.inc: shared declarations, macros, structures and procedure prototypes.
+
 . Visual Studio solution/project files: include the .sln, .vcxproj, and related project configuration files used to build the game.
 
 
@@ -65,5 +89,6 @@ Computer Organization and Assembly Language Lab
 **Team**
 
 Dur-e-Shahwar Mazher (01-134251-018)
+
 Malaika Zaman (01-134251-036)
 
