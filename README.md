@@ -3,6 +3,7 @@
 A multi-level, timed maze escape game developed in 32-bit x86 Assembly using MASM32 and the Irvine32 library for the COAL Lab.
 
 
+
 **Game overview**
 
 The player explores three maze levels, collects a key and reaches the exit before the countdown expires. The game provides a console-based pseudo-3D first-person view, a 2D minimap, keyboard controls, a timer and a directional hint.
