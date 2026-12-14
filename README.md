@@ -2,9 +2,11 @@
 
 A multi-level, timed maze escape game developed in 32-bit x86 Assembly using MASM32 and the Irvine32 library for the COAL Lab.
 
+
 **Game overview**
 
 The player explores three maze levels, collects a key and reaches the exit before the countdown expires. The game provides a console-based pseudo-3D first-person view, a 2D minimap, keyboard controls, a timer and a directional hint.
+
 
 **Features**
 
@@ -16,6 +18,7 @@ The player explores three maze levels, collects a key and reaches the exit befor
 . Directional hint toggle using H.
 . Main menu, help screen, timeout screen and victory screen.
 
+
 **Controls**
 
 Key	Action
@@ -26,12 +29,14 @@ D	Turn right
 H	Toggle hint
 Q	Return to main menu
 
+
 **Requirements**
 
 . Windows
 . Visual Studio with MASM build customization / MASM32 configured
 . 32-bit Win32/x86 target
 . Irvine32 library, including its include and library paths
+
 
 **Build and run**
 
@@ -43,6 +48,7 @@ Q	Return to main menu
 6. Build the solution, then run the project.
 The project must be built and tested in a local MASM32/Irvine32 environment. Repository contents alone do not guarantee that another computer has the same toolchain paths configured.
 
+
 **Repository contents**
 
 . MazeEscape.asm: main game and original gameplay flow.
@@ -50,9 +56,11 @@ The project must be built and tested in a local MASM32/Irvine32 environment. Rep
 . MazeSupport.inc: shared declarations, macros, structures, and procedure prototypes.
 . Visual Studio solution/project files: include the .sln, .vcxproj, and related project configuration files used to build the game.
 
+
 **Course**
 
 Computer Organization and Assembly Language Lab
+
 
 **Team**
 
