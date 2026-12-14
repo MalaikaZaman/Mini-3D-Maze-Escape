@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini 3D Maze Escape</title>
+<style>
+  :root {
+    --bg: #090f1c;
+    --panel: #111c2e;
+    --line: #29425d;
+    --cyan: #66e3f2;
+    --green: #69e59a;
+    --gold: #ffd166;
+    --red: #ff6b78;
+    --muted: #9fb2c8;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 50% 0, #1a3150, #090f1c 60%);
+    color: #eef7ff;
+    font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 20px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  .app {
+    width: min(1080px, 100%);
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    font-size: clamp(20px, 4vw, 30px);
+    font-weight: 850;
+    letter-spacing: 0.06em;
+  }
+
+  .brand span {
+    color: var(--cyan);
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+  }
+
+  .panel {
+    background: linear-gradient(145deg, #142238, #0e1929);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 18px 45px #0005;
+  }
+
+  /* HUD Bar */
+  .hud {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    padding: 13px;
+    margin-bottom: 12px;
+  }
+
+  .stat {
+    background: #0a1423;
+    border: 1px solid #213650;
+    border-radius: 10px;
+    padding: 10px 12px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .stat small {
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    margin-bottom: 2px;
+  }
+
+  .stat strong {
+    font-size: 21px;
+  }
+
+  .danger {
+    color: var(--red) !important;
+  }
+
+  .good {
+    color: var(--green) !important;
+  }
+
+  .blink-danger {
+    border-color: var(--red) !important;
+    box-shadow: 0 0 16px rgba(255, 107, 120, 0.35);
+    animation: hudPulse 0.75s ease-in-out infinite alternate;
+  }
+
+  @keyframes hudPulse {
+    from { background: #0a1423; }
+    to { background: #26121b; }
+  }
+
+  /* Main Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.85fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .view-panel {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .view-head {
+    display: flex;
+    justify-content: space-between;
+    color: var(--cyan);
+    font-size: 12px;
+    letter-spacing: 0.13em;
+    margin: 2px 4px 10px;
+  }
+
+  .scene {
+    height: clamp(340px, 43vw, 500px);
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #071426;
+    border: 1px solid #37516d;
+    box-shadow: inset 0 0 35px #020914;
+  }
+
+  .scene canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .scene-label {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 11px;
+    color: #d6f4ff;
+    letter-spacing: 0.12em;
+    white-space: nowrap;
+    background: #071426bb;
+    padding: 4px 9px;
+    border-radius: 6px;
+    border: 1px solid #29425d88;
+  }
+
+  .scene.pulse-key::after,
+  .scene.pulse-exit::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    animation: scenePulse 0.65s ease-out;
+  }
+
+  .scene.pulse-key::after {
+    background: radial-gradient(circle at 50% 52%, #ffd16688, transparent 62%);
+  }
+
+  .scene.pulse-exit::after {
+    background: radial-gradient(circle at 50% 52%, #63f0b088, transparent 68%);
+  }
+
+  @keyframes scenePulse {
+    0% { opacity: 0; }
+    25% { opacity: 1; }
+    100% { opacity: 0; }
+  }
+
+  /* 2D Map Sidebar */
+  .side {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .side h3 {
+    margin: 2px 0 8px;
+    font-size: 14px;
+    color: var(--cyan);
+    letter-spacing: 0.1em;
+  }
+
+  .map-note {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    margin: -2px 0 8px;
+  }
+
+  .map {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+    max-width: 390px;
+    margin: 0 auto 12px;
+    padding: 8px;
+    background: #081321;
+    border: 1px solid #29425d;
+    border-radius: 12px;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    background: #1b2b3d;
+    display: grid;
+    place-items: center;
+    font-size: clamp(9px, 1.35vw, 13px);
+    font-weight: 850;
+    min-width: 0;
+  }
+
+  .cell.wall {
+    background: linear-gradient(145deg, #526d85, #344a60);
+    box-shadow: inset 0 1px #ffffff22;
+  }
+
+  .cell.key {
+    background: #765c20;
+    color: #ffe08a;
+  }
+
+  .cell.exit {
+    background: #185d43;
+    color: #9bffc3;
+  }
+
+  .cell.player {
+    background: #8a55b6;
+    color: white;
+    box-shadow: 0 0 12px #cf8dff;
+  }
+
+  .cell.route {
+    outline: 2px solid #54d9d1;
+    outline-offset: -2px;
+    background: #174b52;
+    color: #b9fffa;
+  }
+
+  .legend {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    color: var(--muted);
+    font-size: 11px;
+    margin: 6px 0 12px;
+  }
+
+  .legend span {
+    background: #0a1423;
+    border: 1px solid #243b54;
+    padding: 5px 8px;
+    border-radius: 7px;
+  }
+
+  .hint {
+    margin-top: 8px;
+    padding: 13px;
+    background: linear-gradient(135deg, #152b3d, #0a1727);
+    border: 1px solid #3a6174;
+    border-radius: 11px;
+    min-height: 76px;
+    color: #e8f8ff;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .hint strong {
+    color: var(--gold);
+  }
+
+  .hint .next {
+    display: block;
+    font-size: 15px;
+    font-weight: 850;
+    color: var(--green);
+    margin-top: 4px;
+  }
+
+  /* Controls & Buttons */
+  .controls {
+    margin-top: 12px;
+    padding: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .keys {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .keycap {
+    border: 1px solid #46617c;
+    background: #1b2c40;
+    border-radius: 7px;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: #dcecff;
+    box-shadow: inset 0 -2px #0a1320;
+  }
+
+  /* Touch D-Pad for Mobile */
+  .dpad {
+    display: none;
+    grid-template-columns: repeat(3, 54px);
+    gap: 7px;
+    justify-content: center;
+    margin-top: 12px;
+  }
+
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    border: 1px solid #3c607c;
+    background: #1b334b;
+    color: #f2f8ff;
+    border-radius: 9px;
+    padding: 10px 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.14s, transform 0.08s;
+  }
+
+  button:hover:not(:disabled) {
+    filter: brightness(1.2);
+  }
+
+  button:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  button.primary {
+    background: linear-gradient(120deg, #167d91, #226b8c);
+    border-color: #48b8cb;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .foot {
+    color: #8096ad;
+    text-align: center;
+    font-size: 11px;
+    margin: 12px;
+  }
+
+  /* Dramatic Full-Screen Darkening Overlay for Failure */
+  .darkness-curtain {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(4, 10, 20, 0.55) 0%, #02060d 82%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 40;
+    transition: opacity 1s ease-in;
+  }
+
+  .darkness-curtain.active {
+    opacity: 1;
+    background: rgba(2, 6, 13, 0.94);
+  }
+
+  /* Overlays & Modals */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: #050b14d9;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    z-index: 50;
+  }
+
+  .modal {
+    width: min(500px, 100%);
+    padding: 28px 26px;
+    text-align: center;
+    animation: modalIn 0.26s ease-out;
+  }
+
+  @keyframes modalIn {
+    from { opacity: 0; transform: translateY(12px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .modal-kicker {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--cyan);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .modal h1 {
+    margin: 0 0 8px;
+    color: var(--cyan);
+    letter-spacing: 0.05em;
+    font-size: clamp(24px, 4.8vw, 36px);
+  }
+
+  .modal p {
+    color: var(--muted);
+    line-height: 1.6;
+    margin: 0 auto 16px;
+  }
+
+  /* Dramatic Victory Modal */
+  .modal.victory {
+    width: min(580px, 100%);
+    border: 1.5px solid #66e3f2;
+    box-shadow: 0 0 55px rgba(102, 227, 242, 0.28), 0 22px 55px #000a;
+    background: linear-gradient(155deg, #172b47, #0b1626);
+  }
+
+  .modal.victory h1 {
+    color: #ffffff;
+    text-shadow: 0 0 22px rgba(102, 227, 242, 0.75);
+    font-size: clamp(28px, 5.5vw, 42px);
+  }
+
+  .victory-banner {
+    background: linear-gradient(90deg, #167d91, #2799b0, #167d91);
+    border: 1px solid #7ef0ff;
+    color: #ffffff;
+    font-weight: 850;
+    font-size: clamp(13px, 2.3vw, 16px);
+    letter-spacing: 0.18em;
+    padding: 9px 14px;
+    border-radius: 10px;
+    margin: 12px 0 16px;
+    box-shadow: 0 0 20px rgba(102, 227, 242, 0.25);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin: 16px 0 20px;
+  }
+
+  .stat-box {
+    background: #091322;
+    border: 1px solid #35587a;
+    border-radius: 12px;
+    padding: 14px 12px;
+  }
+
+  .stat-box small {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+
+  .stat-box strong {
+    font-size: clamp(20px, 3.8vw, 28px);
+    color: var(--green);
+  }
+
+  /* Dramatic Failure Modal */
+  .modal.failure {
+    border: 1.5px solid #ff6b78;
+    box-shadow: 0 0 50px rgba(255, 107, 120, 0.25), 0 22px 55px #000c;
+    background: linear-gradient(155deg, #241320, #0c121e);
+    animation: failureShake 0.45s ease-out;
+  }
+
+  .modal.failure h1 {
+    color: var(--red);
+    text-shadow: 0 0 18px rgba(255, 107, 120, 0.45);
+  }
+
+  .failed-badge {
+    display: inline-block;
+    background: rgba(255, 107, 120, 0.14);
+    border: 1px solid rgba(255, 107, 120, 0.55);
+    color: #ffc2c8;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    margin: 6px 0 14px;
+  }
+
+  @keyframes failureShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(8px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  /* Level Transition Progress Bar */
+  .progress-wrap {
+    width: 100%;
+    height: 12px;
+    background: #081321;
+    border: 1px solid #35587a;
+    border-radius: 999px;
+    overflow: hidden;
+    margin: 14px 0 8px;
+  }
+
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #167d91, #66e3f2);
+    transition: width 0.08s linear;
+  }
+
+  .modal .actions {
+    justify-content: center;
+    margin-top: 18px;
+    gap: 10px;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  @media (max-width: 820px) {
+    .hud {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (max-width: 760px) {
+    body { padding: 12px; }
+    .layout { grid-template-columns: 1fr; }
+    .scene { height: 300px; }
+    .hud { grid-template-columns: repeat(2, 1fr); }
+    .side { order: 2; }
+    .map { max-width: 420px; gap: 3px; }
+    .cell { font-size: 10px; }
+    .dpad { display: grid; }
+    .keys { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="darkness-curtain" id="darknessCurtain"></div>
+
+<div class="app">
+  <header>
+    <div>
+      <div class="brand">MINI <span>3D</span> MAZE ESCAPE</div>
+      <div class="tag">MULTI-LEVEL · TIMED EDITION (60s / 40s / 30s)</div>
+    </div>
+    <div class="header-right">
+      <div class="tag">FIND THE KEY. REACH THE EXIT.</div>
+      <button id="soundBtn" title="Toggle Sound Effects">SFX: ON</button>
+    </div>
+  </header>
+
+  <section class="panel hud">
+    <div class="stat"><small>LEVEL</small><strong id="level">1 / 3</strong></div>
+    <div class="stat" id="timerBox"><small>TIME LEFT</small><strong id="timer">01:00</strong></div>
+    <div class="stat"><small>KEY STATUS</small><strong id="keyStatus" class="danger">MISSING</strong></div>
+    <div class="stat"><small>LEVEL MOVES</small><strong id="moves">0</strong></div>
+    <div class="stat"><small>TOTAL TIME</small><strong id="totalTimeHud">00:00</strong></div>
+  </section>
+
+  <div class="layout">
+    <section class="panel view-panel">
+      <div class="view-head">
+        <span>FIRST-PERSON VIEW</span>
+        <span id="facing">FACING EAST ›</span>
+      </div>
+      <div class="scene" id="sceneBox">
+        <canvas id="view3d" aria-label="Blue 3D first-person maze view"></canvas>
+        <div class="scene-label" id="sceneLabel">MAZE CORRIDOR · LEVEL 1</div>
+      </div>
+      <!-- Touch D-Pad for mobile/tablet -->
+      <div class="dpad" aria-label="Touch movement buttons">
+        <div></div>
+        <button id="btnFwd" aria-label="Move forward">W ▲</button>
+        <div></div>
+        <button id="btnLeft" aria-label="Turn left">A ↺</button>
+        <button id="btnBack" aria-label="Move backward">S ▼</button>
+        <button id="btnRight" aria-label="Turn right">D ↻</button>
+      </div>
+    </section>
+
+    <aside class="panel side">
+      <div>
+        <h3>2D MAZE MAP</h3>
+        <div class="map-note">Top = NORTH · Bottom = SOUTH · Route appears only when hint is ON</div>
+        <div class="map" id="map"></div>
+        <div class="legend">
+          <span>🟪 You</span>
+          <span>🟦 Wall</span>
+          <span>🟨 Key</span>
+          <span>🟩 Exit</span>
+          <span>🟢 Route</span>
+        </div>
+      </div>
+      <div class="hint" id="hint">Your next move will appear here. Collect the key first, then reach the exit.</div>
+    </aside>
+  </div>
+
+  <section class="panel controls">
+    <div class="keys">
+      <span class="keycap">W · Forward</span>
+      <span class="keycap">S · Back</span>
+      <span class="keycap">A · Turn left</span>
+      <span class="keycap">D · Turn right</span>
+      <span class="keycap">H · Hint</span>
+      <span class="keycap">P · Pause</span>
+      <span class="keycap">Q · Menu</span>
+    </div>
+    <div class="actions">
+      <button id="pauseBtn">Pause</button>
+      <button id="hintBtn">Show hint</button>
+      <button id="restartBtn">Restart level</button>
+    </div>
+  </section>
+
+  <div class="foot">Use keyboard controls or the buttons. You can only collect the key by walking onto it.</div>
+</div>
+
+<!-- Modal Overlay -->
+<div class="overlay" id="overlay">
+  <div class="panel modal" id="modalBox">
+    <div class="modal-kicker" id="modalKicker">TIMED LABYRINTH</div>
+    <h1 id="modalTitle">MAZE ESCAPE</h1>
+    <div id="modalDynamic">
+      <p id="modalText">Three levels. A ticking clock (60s / 40s / 30s). Find the key, then reach the exit before time runs out.</p>
+    </div>
+    <div class="actions" id="modalActions">
+      <button class="primary" id="startBtn">Start game</button>
+      <button id="helpBtn">How to play</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// 1. MAZE MAPS, TIMERS & DIRECTIONS
+// ============================================================================
+const maps = [
+  [
+    "111111111111",
+    "100010000001",
+    "101010111101",
+    "101000000101",
+    "101111110101",
+    "100000210001",
+    "111011010101",
+    "100010000101",
+    "101110110101",
+    "100000100001",
+    "101110001131",
+    "111111111111"
+  ],
+  [
+    "111111111111",
+    "100100010001",
+    "110101010101",
+    "100001000101",
+    "101111110101",
+    "101200010001",
+    "101111010101",
+    "100001000101",
+    "111101110101",
+    "100000010001",
+    "101111000131",
+    "111111111111"
+  ],
+  [
+    "111111111111",
+    "101000100021",
+    "101010101111",
+    "100010000001",
+    "111011111101",
+    "100000000101",
+    "101111110101",
+    "101000010001",
+    "101011010101",
+    "100010000101",
+    "111001311001",
+    "111111111111"
+  ]
+];
+
+// Level 1: 60s, Level 2: 40s, Level 3: 30s
+const limits = [60, 40, 30];
+
+const dirs = [
+  { r: 0, c: 1, n: "EAST", a: "›" },
+  { r: 1, c: 0, n: "SOUTH", a: "⌄" },
+  { r: 0, c: -1, n: "WEST", a: "‹" },
+  { r: -1, c: 0, n: "NORTH", a: "⌃" }
+];
+
+// ============================================================================
+// 2. GAME STATE & RUN STATS
+// ============================================================================
+let level = 0;
+let grid = [];
+let pr = 1, pc = 1, dir = 0;
+let key = false;
+let moves = 0;
+let seconds = 60;
+let timerId = null;
+let hintOn = false;
+let active = false;
+let paused = false;
+let escaping = false;
+
+let levelMovesHistory = [0, 0, 0];
+let levelTimeHistory = [0, 0, 0];
+
+const $ = id => document.getElementById(id);
+
+// ============================================================================
+// 3. SYNTHESIZED SOUND EFFECTS (WEB AUDIO API)
+// ============================================================================
+let audioCtx = null;
+let soundEnabled = true;
+
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) audioCtx = new AudioContext();
+  }
+  if (audioCtx && audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function playTone(freq, duration, type = "triangle", delay = 0, vol = 0.08) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(vol, now);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration);
+}
+
+const sfx = {
+  step() {
+    playTone(150, 0.045, "triangle", 0, 0.045);
+  },
+  bump() {
+    playTone(80, 0.09, "sawtooth", 0, 0.06);
+  },
+  keyPickup() {
+    playTone(587.33, 0.09, "triangle", 0, 0.1);
+    playTone(880.00, 0.18, "triangle", 0.07, 0.1);
+  },
+  locked() {
+    playTone(165, 0.1, "sawtooth", 0, 0.06);
+    playTone(123, 0.14, "sawtooth", 0.09, 0.06);
+  },
+  levelClear() {
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((n, i) => playTone(n, 0.14, "triangle", i * 0.08, 0.09));
+  },
+  victoryFanfare() {
+    const sequence = [
+      { f: 523.25, d: 0.12, t: 0.00 },
+      { f: 523.25, d: 0.12, t: 0.13 },
+      { f: 523.25, d: 0.12, t: 0.26 },
+      { f: 659.25, d: 0.25, t: 0.39 },
+      { f: 587.33, d: 0.15, t: 0.66 },
+      { f: 659.25, d: 0.15, t: 0.82 },
+      { f: 783.99, d: 0.30, t: 0.99 },
+      { f: 1046.50, d: 0.60, t: 1.32 }
+    ];
+    sequence.forEach(n => playTone(n.f, n.d, "triangle", n.t, 0.12));
+  },
+  gameOver() {
+    const notes = [311.13, 277.18, 246.94, 185.00];
+    notes.forEach((n, i) => playTone(n, 0.26, "sawtooth", i * 0.22, 0.08));
+  },
+  tick() {
+    playTone(920, 0.03, "sine", 0, 0.03);
+  }
+};
+
+$("soundBtn").onclick = () => {
+  soundEnabled = !soundEnabled;
+  $("soundBtn").textContent = soundEnabled ? "SFX: ON" : "SFX: OFF";
+  if (soundEnabled) playTone(660, 0.08, "triangle", 0, 0.07);
+};
+
+// ============================================================================
+// 4. TIME & RUN TRACKING HELPERS
+// ============================================================================
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+}
+
+function getCumulativeElapsed() {
+  const pastTime = levelTimeHistory.slice(0, level).reduce((a, b) => a + b, 0);
+  const currentSpent = Math.max(0, limits[level] - seconds);
+  return pastTime + currentSpent;
+}
+
+function resetFullRun() {
+  level = 0;
+  levelMovesHistory = [0, 0, 0];
+  levelTimeHistory = [0, 0, 0];
+}
+
+// ============================================================================
+// 5. CORE LEVEL LIFECYCLE
+// ============================================================================
+function loadLevel() {
+  $("darknessCurtain").classList.remove("active");
+  grid = maps[level].map(row => row.split("").map(Number));
+  pr = 1;
+  pc = 1;
+  dir = 0;
+  key = false;
+  moves = 0;
+  seconds = limits[level];
+  hintOn = false;
+  paused = false;
+  escaping = false;
+  active = true;
+  $("pauseBtn").textContent = "Pause";
+  render();
+  startClock();
+}
+
+function startClock() {
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    if (!active || paused || escaping) return;
+    seconds--;
+    if (seconds <= 10 && seconds > 0) sfx.tick();
+    renderHUD();
+    if (seconds <= 0) {
+      triggerFailure();
+    }
+  }, 1000);
+}
+
+// ============================================================================
+// 6. HUD, 2D RADAR MAP & PATHFINDING HINTS
+// ============================================================================
+function renderHUD() {
+  $("level").textContent = `${level + 1} / 3`;
+  $("timer").textContent = formatClock(seconds);
+  $("timer").className = seconds <= 10 ? "danger" : "";
+
+  const timerBox = $("timerBox");
+  if (seconds <= 10 && active) {
+    timerBox.classList.add("blink-danger");
+  } else {
+    timerBox.classList.remove("blink-danger");
+  }
+
+  $("keyStatus").textContent = key ? "COLLECTED" : "MISSING";
+  $("keyStatus").className = key ? "good" : "danger";
+  $("moves").textContent = moves;
+  $("totalTimeHud").textContent = formatClock(getCumulativeElapsed());
+  $("facing").textContent = `FACING ${dirs[dir].n} ${dirs[dir].a}`;
+}
+
+function getRoute() {
+  const target = key ? 3 : 2;
+  const start = [pr, pc];
+  const q = [start];
+  const seen = new Map([[`${pr},${pc}`, null]]);
+  let end = null;
+
+  for (let i = 0; i < q.length; i++) {
+    const [r, c] = q[i];
+    if (grid[r][c] === target) {
+      end = [r, c];
+      break;
+    }
+    for (const d of dirs) {
+      const nr = r + d.r;
+      const nc = c + d.c;
+      const k = `${nr},${nc}`;
+      if (nr < 0 || nr >= 12 || nc < 0 || nc >= 12 || grid[nr][nc] === 1 || seen.has(k)) continue;
+      seen.set(k, [r, c]);
+      q.push([nr, nc]);
+    }
+  }
+  if (!end) return [];
+  const route = [];
+  let cur = end;
+  while (cur) {
+    route.push(cur);
+    cur = seen.get(`${cur[0]},${cur[1]}`);
+  }
+  return route.reverse();
+}
+
+function renderMap() {
+  const route = hintOn ? getRoute() : [];
+  const routeSet = new Set(route.map(x => `${x[0]},${x[1]}`));
+  let out = "";
+
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 12; c++) {
+      const v = grid[r][c];
+      let cls = v === 1 ? "wall" : v === 2 ? "key" : v === 3 ? "exit" : "";
+      let txt = v === 1 ? "" : v === 2 ? "K" : v === 3 ? "E" : "";
+      if (routeSet.has(`${r},${c}`) && !(r === pr && c === pc) && v === 0) cls += " route";
+      if (r === pr && c === pc) {
+        cls = "player";
+        txt = dirs[dir].a;
+      }
+      out += `<div class="cell ${cls}" title="Row ${r + 1}, column ${c + 1}">${txt}</div>`;
+    }
+  }
+  $("map").innerHTML = out;
+}
+
+function updateHint() {
+  const route = getRoute();
+  const goal = key ? "EXIT" : "KEY";
+  if (!hintOn) {
+    $("hint").innerHTML = `<strong>Goal: ${goal}</strong><br>Press <b>H</b> or “Show hint” to get an exact next move.`;
+    return;
+  }
+  if (route.length < 2) {
+    $("hint").innerHTML = `<strong>Goal: ${goal}</strong><br>No clear route found from here.`;
+    return;
+  }
+  const [nr, nc] = route[1];
+  const dr = nr - pr;
+  const dc = nc - pc;
+  const needed = dirs.findIndex(d => d.r === dr && d.c === dc);
+  const turn = (needed - dir + 4) % 4;
+  const instruction =
+    turn === 0 ? "PRESS W — MOVE FORWARD" :
+    turn === 1 ? "PRESS D — TURN RIGHT, THEN W" :
+    turn === 2 ? "TURN AROUND (A OR D TWICE), THEN W" :
+                 "PRESS A — TURN LEFT, THEN W";
+
+  $("hint").innerHTML = `<strong>Goal: ${goal}</strong> · ${route.length - 1} steps away<span class="next">NEXT: ${instruction}</span><span style="color:#9fb2c8">Next tile is ${dirs[needed].n}. Your player arrow shows which way you face.</span>`;
+}
+
+// ============================================================================
+// 7. BLUE 3D FIRST-PERSON RAYCASTING ENGINE
+// ============================================================================
+function findCell(v) {
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 12; c++) {
+      if (grid[r][c] === v) return { r, c };
+    }
+  }
+  return null;
+}
+
+function renderScene() {
+  const canvas = $("view3d");
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(320, Math.floor(rect.width));
+  const h = Math.max(260, Math.floor(rect.height));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const dirX = dirs[dir].c;
+  const dirY = dirs[dir].r;
+  const planeX = -dirY * 0.66;
+  const planeY = dirX * 0.66;
+  const horizon = h * 0.49;
+
+  // Deep blue sky gradient
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, "#061326");
+  sky.addColorStop(1, "#173b60");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizon);
+
+  // Blue floor with perspective depth shading
+  const floor = ctx.createLinearGradient(0, horizon, 0, h);
+  floor.addColorStop(0, "#244b6b");
+  floor.addColorStop(0.45, "#173653");
+  floor.addColorStop(1, "#07182b");
+  ctx.fillStyle = floor;
+  ctx.fillRect(0, horizon, w, h - horizon);
+
+  const columns = Math.min(Math.floor(w), 1000);
+  const columnWidth = w / columns;
+  const zBuffer = new Float32Array(columns);
+
+  for (let x = 0; x < columns; x++) {
+    const cameraX = (2 * x) / columns - 1;
+    const rayX = dirX + planeX * cameraX;
+    const rayY = dirY + planeY * cameraX;
+
+    let mapX = pc;
+    let mapY = pr;
+    const deltaX = Math.abs(1 / (Math.abs(rayX) < 1e-9 ? 1e-9 : rayX));
+    const deltaY = Math.abs(1 / (Math.abs(rayY) < 1e-9 ? 1e-9 : rayY));
+
+    let stepX, stepY, sideX, sideY;
+    if (rayX < 0) {
+      stepX = -1;
+      sideX = (pc - mapX) * deltaX;
+    } else {
+      stepX = 1;
+      sideX = (mapX + 1 - pc) * deltaX;
+    }
+    if (rayY < 0) {
+      stepY = -1;
+      sideY = (pr - mapY) * deltaY;
+    } else {
+      stepY = 1;
+      sideY = (mapY + 1 - pr) * deltaY;
+    }
+
+    let side = 0;
+    let hit = false;
+    let guard = 0;
+    while (!hit && guard++ < 40) {
+      if (sideX < sideY) {
+        sideX += deltaX;
+        mapX += stepX;
+        side = 0;
+      } else {
+        sideY += deltaY;
+        mapY += stepY;
+        side = 1;
+      }
+      if (mapX < 0 || mapX >= 12 || mapY < 0 || mapY >= 12 || grid[mapY][mapX] === 1) {
+        hit = true;
+      }
+    }
+
+    const distance = Math.max(0.08, side === 0 ? sideX - deltaX : sideY - deltaY);
+    zBuffer[x] = distance;
+
+    const wallHeight = Math.min(h * 2, (h / distance) * 0.88);
+    const top = horizon - wallHeight / 2;
+    const bottom = horizon + wallHeight / 2;
+
+    const shade = Math.max(0.22, 1 - distance / 11) * (side ? 0.72 : 1);
+    const r = Math.floor(28 + 88 * shade);
+    const g = Math.floor(67 + 130 * shade);
+    const b = Math.floor(103 + 145 * shade);
+
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(x * columnWidth, top, columnWidth + 1, wallHeight);
+
+    // Subtle blue stone courses and vertical seams
+    ctx.fillStyle = `rgba(3,15,29,${0.12 + 0.13 * (1 - shade)})`;
+    const course = Math.max(8, wallHeight / 7);
+    for (let yy = top + course; yy < bottom; yy += course) {
+      ctx.fillRect(x * columnWidth, yy, columnWidth + 1, 1);
+    }
+    if (x % Math.max(4, Math.floor(columns / 55)) === 0) {
+      ctx.fillStyle = "rgba(2,13,27,.18)";
+      ctx.fillRect(x * columnWidth, top, 1, wallHeight);
+    }
+    ctx.fillStyle = "rgba(177,225,255,.16)";
+    ctx.fillRect(x * columnWidth, top, columnWidth + 1, 1);
+  }
+
+  // Perspective floor grid
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, horizon, w, h - horizon);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(145,211,249,.25)";
+  ctx.lineWidth = 1;
+  for (let i = 1; i <= 16; i++) {
+    const t = i / 16;
+    const yy = horizon + (h - horizon) * t * t;
+    ctx.beginPath();
+    ctx.moveTo(0, yy);
+    ctx.lineTo(w, yy);
+    ctx.stroke();
+  }
+  for (let i = -14; i <= 14; i++) {
+    ctx.beginPath();
+    ctx.moveTo(w / 2 + i * 1.2, horizon);
+    ctx.lineTo(w / 2 + i * w * 0.065, h);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Draw gold key and emerald exit markers in 3D space
+  function drawMarker(value, color, kind) {
+    const spot = findCell(value);
+    if (!spot) return;
+    const sx = spot.c + 0.5 - pc;
+    const sy = spot.r + 0.5 - pr;
+    const invDet = 1 / (planeX * dirY - dirX * planeY);
+    const tx = invDet * (dirY * sx - dirX * sy);
+    const ty = invDet * (-planeY * sx + planeX * sy);
+    if (ty <= 0.12) return;
+
+    const screenX = (w / 2) * (1 + tx / ty);
+    const size = Math.min(h * 0.9, (h / ty) * 0.42);
+    const left = Math.floor(screenX - size * 0.55);
+    const right = Math.ceil(screenX + size * 0.55);
+    const centerY = horizon + size * 0.04;
+    const top = centerY - size * 0.5;
+
+    ctx.save();
+    for (let px = Math.max(0, left); px < Math.min(w, right); px++) {
+      const zi = Math.max(0, Math.min(columns - 1, Math.floor((px / w) * columns)));
+      if (ty >= zBuffer[zi]) continue;
+      const glow = ctx.createRadialGradient(screenX, centerY, 1, screenX, centerY, size * 0.7);
+      glow.addColorStop(0, color + "cc");
+      glow.addColorStop(1, color + "00");
+      ctx.fillStyle = glow;
+      ctx.fillRect(screenX - size, centerY - size, size * 2, size * 2);
+      break;
+    }
+
+    if (screenX >= 0 && screenX <= w) {
+      const zi = Math.max(0, Math.min(columns - 1, Math.floor((screenX / w) * columns)));
+      if (ty < zBuffer[zi]) {
+        if (kind === "key") {
+          ctx.translate(screenX, centerY);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillStyle = color;
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 18;
+          ctx.fillRect(-size * 0.16, -size * 0.16, size * 0.32, size * 0.32);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#fff4c2";
+          ctx.fillRect(-size * 0.055, -size * 0.055, size * 0.11, size * 0.11);
+        } else {
+          ctx.fillStyle = "rgba(15,80,65,.95)";
+          ctx.strokeStyle = color;
+          ctx.lineWidth = Math.max(2, size * 0.035);
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 18;
+          ctx.fillRect(screenX - size * 0.32, top, size * 0.64, size);
+          ctx.strokeRect(screenX - size * 0.32, top, size * 0.64, size);
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#baffd9";
+          ctx.fillRect(screenX - size * 0.045, centerY, size * 0.09, size * 0.09);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  drawMarker(2, "#ffd166", "key");
+  drawMarker(3, "#63f0b0", "exit");
+
+  // Horizon line & reticle
+  ctx.strokeStyle = "rgba(166,224,255,.42)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  ctx.lineTo(w, horizon);
+  ctx.stroke();
+
+  ctx.strokeStyle = "rgba(224,246,255,.72)";
+  ctx.beginPath();
+  ctx.moveTo(w / 2 - 8, horizon);
+  ctx.lineTo(w / 2 + 8, horizon);
+  ctx.moveTo(w / 2, horizon - 8);
+  ctx.lineTo(w / 2, horizon + 8);
+  ctx.stroke();
+
+  const ahead = zBuffer[Math.floor(columns / 2)];
+  $("sceneLabel").textContent = `LEVEL ${level + 1} · ${key ? "KEY FOUND" : "FIND THE KEY"} · ${ahead < 1.35 ? "WALL CLOSE AHEAD" : "FIRST-PERSON VIEW"}`;
+}
+
+function render() {
+  renderHUD();
+  renderMap();
+  renderScene();
+  $("hintBtn").textContent = hintOn ? "Hide hint" : "Show hint";
+  $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+  updateHint();
+}
+
+function pulseScene(kind) {
+  const scene = $("sceneBox");
+  scene.classList.remove("pulse-key", "pulse-exit");
+  void scene.offsetWidth;
+  scene.classList.add(kind === "key" ? "pulse-key" : "pulse-exit");
+  setTimeout(() => scene.classList.remove("pulse-key", "pulse-exit"), 700);
+}
+
+// ============================================================================
+// 8. MOVEMENT, TRANSITIONS, VICTORY & FAILURE ENDINGS
+// ============================================================================
+function move(step) {
+  if (!active || paused || escaping) return;
+  const d = dirs[dir];
+  const r = pr + d.r * step;
+  const c = pc + d.c * step;
+
+  if (r < 0 || r >= 12 || c < 0 || c >= 12 || grid[r][c] === 1) {
+    sfx.bump();
+    return;
+  }
+
+  pr = r;
+  pc = c;
+  moves++;
+  sfx.step();
+
+  if (grid[r][c] === 2) {
+    key = true;
+    grid[r][c] = 0;
+    sfx.keyPickup();
+    pulseScene("key");
+  }
+
+  if (grid[r][c] === 3) {
+    if (key) {
+      levelMovesHistory[level] = moves;
+      levelTimeHistory[level] = Math.max(1, limits[level] - seconds);
+      pulseScene("exit");
+      active = false;
+      clearInterval(timerId);
+
+      if (level < 2) {
+        sfx.levelClear();
+        startLevelTransition(level + 1);
+      } else {
+        triggerDramaticVictory();
+      }
+      return;
+    } else {
+      sfx.locked();
+      $("hint").innerHTML = `<strong>Locked Exit:</strong> You must find the gold key before stepping through the exit.`;
+    }
+  }
+
+  render();
+}
+
+function turn(n) {
+  if (!active || paused || escaping) return;
+  dir = (dir + n + 4) % 4;
+  sfx.step();
+  render();
+}
+
+// Short animated transition between levels
+function startLevelTransition(nextLevelIdx) {
+  const clearedLevel = level + 1;
+  const timeRemaining = seconds;
+  const movesUsed = moves;
+
+  const modalBox = $("modalBox");
+  modalBox.className = "panel modal";
+  $("modalKicker").textContent = `SECTOR 0${clearedLevel} CLEARED`;
+  $("modalTitle").textContent = `LEVEL ${clearedLevel} COMPLETE!`;
+  $("modalDynamic").innerHTML = `
+    <p>You found the key and escaped in <strong>${movesUsed} moves</strong> with <strong>${timeRemaining} seconds</strong> remaining.<br>
+    Preparing Level ${nextLevelIdx + 1} (${limits[nextLevelIdx]}s timer)...</p>
+    <div class="progress-wrap"><div class="progress-bar" id="transBar"></div></div>
+    <div class="tag">LOADING NEXT MAZE...</div>
+  `;
+  $("modalActions").innerHTML = `<button class="primary" id="skipTransBtn">Enter Level ${nextLevelIdx + 1}</button>`;
+  $("overlay").classList.remove("hidden");
+
+  let progress = 0;
+  const bar = $("transBar");
+  const transInterval = setInterval(() => {
+    progress += 5;
+    if (bar) bar.style.width = `${Math.min(100, progress)}%`;
+    if (progress >= 100) {
+      clearInterval(transInterval);
+      $("overlay").classList.add("hidden");
+      level = nextLevelIdx;
+      loadLevel();
+    }
+  }, 85);
+
+  $("skipTransBtn").onclick = () => {
+    clearInterval(transInterval);
+    $("overlay").classList.add("hidden");
+    level = nextLevelIdx;
+    loadLevel();
+  };
+}
+
+// Dramatic Blue/Cyan Escape Animation + Victory Screen
+function triggerDramaticVictory() {
+  escaping = true;
+  renderHUD();
+  sfx.victoryFanfare();
+
+  const totalMovesRun = levelMovesHistory.reduce((a, b) => a + b, 0);
+  const totalElapsedRun = levelTimeHistory.reduce((a, b) => a + b, 0);
+
+  const canvas = $("view3d");
+  const ctx = canvas.getContext("2d");
+  const startTime = performance.now();
+  const animDuration = 2100;
+
+  const particles = Array.from({ length: 72 }, (_, i) => ({
+    angle: (i / 72) * Math.PI * 2 + Math.random() * 0.2,
+    speed: 190 + Math.random() * 520,
+    size: 2 + Math.random() * 3.5,
+    hue: i % 2 === 0 ? "#66e3f2" : "#69e59a"
+  }));
+
+  function animateEscape(now) {
+    const elapsed = now - startTime;
+    const t = Math.min(1, elapsed / animDuration);
+    const ease = t * t * (3 - 2 * t);
+
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(320, Math.floor(rect.width));
+    const h = Math.max(260, Math.floor(rect.height));
+    const cx = w / 2;
+    const cy = h / 2;
+
+    renderScene();
+
+    ctx.save();
+    ctx.fillStyle = `rgba(6, 19, 38, ${0.42 * (1 - t)})`;
+    ctx.fillRect(0, 0, w, h);
+
+    // Expanding luminous cyan/emerald portal frames
+    for (let ring = 0; ring < 7; ring++) {
+      const rt = (t * 2.4 + ring / 7) % 1;
+      const rw = w * rt * 1.32;
+      const rh = h * rt * 1.32;
+      ctx.strokeStyle = ring % 2 === 0
+        ? `rgba(102, 227, 242, ${1 - rt * 0.65})`
+        : `rgba(105, 229, 154, ${1 - rt * 0.65})`;
+      ctx.lineWidth = 2 + rt * 4;
+      ctx.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
+    }
+
+    // High-speed cyan & emerald light streaks
+    for (const p of particles) {
+      const dist1 = p.speed * t * 0.55;
+      const dist2 = p.speed * t * 1.15;
+      ctx.strokeStyle = p.hue;
+      ctx.lineWidth = p.size * (0.5 + t);
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(p.angle) * dist1, cy + Math.sin(p.angle) * dist1);
+      ctx.lineTo(cx + Math.cos(p.angle) * dist2, cy + Math.sin(p.angle) * dist2);
+      ctx.stroke();
+    }
+
+    // Central glowing cyan-white escape breach
+    const maxRadius = Math.hypot(cx, cy) * 1.25;
+    const portalRadius = Math.pow(ease, 1.8) * maxRadius;
+    const grad = ctx.createRadialGradient(cx, cy, portalRadius * 0.2, cx, cy, Math.max(10, portalRadius));
+    grad.addColorStop(0, "#ffffff");
+    grad.addColorStop(0.55, "rgba(102, 227, 242, 0.92)");
+    grad.addColorStop(0.85, "rgba(105, 229, 154, 0.55)");
+    grad.addColorStop(1, "rgba(102, 227, 242, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(10, portalRadius), 0, Math.PI * 2);
+    ctx.fill();
+
+    if (t > 0.72) {
+      const flashAlpha = (t - 0.72) / 0.28;
+      ctx.fillStyle = `rgba(214, 248, 255, ${flashAlpha})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+
+    if (t < 1) {
+      requestAnimationFrame(animateEscape);
+    } else {
+      escaping = false;
+      showVictoryScreen(totalElapsedRun, totalMovesRun);
+    }
+  }
+
+  requestAnimationFrame(animateEscape);
+}
+
+function showVictoryScreen(totalElapsedRun, totalMovesRun) {
+  const modalBox = $("modalBox");
+  modalBox.className = "panel modal victory";
+  $("modalKicker").textContent = "ALL 3 LEVELS CONQUERED";
+  $("modalTitle").textContent = "YOU ESCAPED!";
+  $("modalDynamic").innerHTML = `
+    <div class="victory-banner">3D MAZE ESCAPE COMPLETE</div>
+    <p>You unlocked every bulkhead and escaped the 3D labyrinth before the final countdown expired!</p>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <small>FINAL TIME</small>
+        <strong>${formatClock(totalElapsedRun)} (${totalElapsedRun}s)</strong>
+      </div>
+      <div class="stat-box">
+        <small>TOTAL MOVES</small>
+        <strong>${totalMovesRun}</strong>
+      </div>
+    </div>
+  `;
+  $("modalActions").innerHTML = `<button class="primary" id="playAgainBtn">Play Again</button>`;
+  $("overlay").classList.remove("hidden");
+
+  $("playAgainBtn").onclick = () => {
+    $("overlay").classList.add("hidden");
+    resetFullRun();
+    loadLevel();
+  };
+}
+
+// Dramatic Failure Ending when time runs out
+function triggerFailure() {
+  active = false;
+  clearInterval(timerId);
+  sfx.gameOver();
+
+  const failedLevelNumber = level + 1;
+  const curtain = $("darknessCurtain");
+  curtain.classList.add("active");
+
+  // Darken the 3D viewport into deep shadow
+  const canvas = $("view3d");
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "rgba(3, 8, 16, 0.88)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  setTimeout(() => {
+    const modalBox = $("modalBox");
+    modalBox.className = "panel modal failure";
+    $("modalKicker").textContent = "TIME EXPIRED · CHAMBER SEALED";
+    $("modalTitle").textContent = "YOU COULDN'T ESCAPE!";
+    $("modalDynamic").innerHTML = `
+      <div class="failed-badge">FAILED ON LEVEL ${failedLevelNumber} OF 3</div>
+      <p>The countdown hit zero and the maze sealed shut in darkness before you could reach the exit.</p>
+    `;
+    $("modalActions").innerHTML = `
+      <button class="primary" id="retryLevelBtn">Retry Level</button>
+      <button id="failMenuBtn">Return to Menu</button>
+    `;
+    $("overlay").classList.remove("hidden");
+
+    $("retryLevelBtn").onclick = () => {
+      curtain.classList.remove("active");
+      $("overlay").classList.add("hidden");
+      loadLevel();
+    };
+
+    $("failMenuBtn").onclick = () => {
+      curtain.classList.remove("active");
+      menu();
+    };
+  }, 650);
+}
+
+// ============================================================================
+// 9. PAUSE, MENU & CONTROLS
+// ============================================================================
+function pauseGame() {
+  if (!active || paused || escaping) return;
+  active = false;
+  paused = true;
+  const modalBox = $("modalBox");
+  modalBox.className = "panel modal";
+  $("modalKicker").textContent = "GAME PAUSED";
+  $("modalTitle").textContent = "PAUSED";
+  $("modalDynamic").innerHTML = `<p>Take a breather. Your remaining time (<strong>${formatClock(seconds)}</strong>) on Level ${level + 1} is saved.</p>`;
+  $("modalActions").innerHTML = `<button class="primary" id="resumeModalBtn">Resume</button>`;
+  $("overlay").classList.remove("hidden");
+
+  $("resumeModalBtn").onclick = () => {
+    $("overlay").classList.add("hidden");
+    paused = false;
+    active = true;
+    render();
+  };
+}
+
+function menu() {
+  active = false;
+  paused = false;
+  escaping = false;
+  clearInterval(timerId);
+  $("darknessCurtain").classList.remove("active");
+
+  const modalBox = $("modalBox");
+  modalBox.className = "panel modal";
+  $("modalKicker").textContent = "MULTI-LEVEL TIMED EDITION";
+  $("modalTitle").textContent = "MAZE ESCAPE";
+  $("modalDynamic").innerHTML = `
+    <p>Three levels. A ticking clock:<br>
+    <strong>Level 1:</strong> 60s &nbsp;·&nbsp; <strong>Level 2:</strong> 40s &nbsp;·&nbsp; <strong>Level 3:</strong> 30s<br>
+    Find the gold key, then reach the exit before time runs out.</p>
+  `;
+  $("modalActions").innerHTML = `
+    <button class="primary" id="startBtn">Start game</button>
+    <button id="helpBtn">How to play</button>
+  `;
+  $("overlay").classList.remove("hidden");
+
+  $("startBtn").onclick = () => {
+    ensureAudio();
+    $("overlay").classList.add("hidden");
+    resetFullRun();
+    loadLevel();
+  };
+
+  $("helpBtn").onclick = () => {
+    $("modalKicker").textContent = "INSTRUCTIONS";
+    $("modalTitle").textContent = "HOW TO PLAY";
+    $("modalDynamic").innerHTML = `
+      <p><strong>W / S:</strong> Move forward / backward<br>
+      <strong>A / D:</strong> Turn left / right<br>
+      <strong>H:</strong> Toggle shortest-route hint<br>
+      <strong>P:</strong> Pause / resume &nbsp;·&nbsp; <strong>Q:</strong> Return to menu<br><br>
+      Collect the gold key (<strong>K</strong>), then reach the green exit (<strong>E</strong>).</p>
+    `;
+    $("modalActions").innerHTML = `<button class="primary" id="backMenuBtn">Got it</button>`;
+    $("backMenuBtn").onclick = () => menu();
+  };
+}
+
+// Button Bindings
+$("pauseBtn").onclick = () => {
+  if (paused) {
+    $("overlay").classList.add("hidden");
+    paused = false;
+    active = true;
+    render();
+  } else {
+    pauseGame();
+  }
+};
+
+$("hintBtn").onclick = () => {
+  if (!active || paused || escaping) return;
+  hintOn = !hintOn;
+  render();
+};
+
+$("restartBtn").onclick = () => {
+  if (active && !escaping) loadLevel();
+};
+
+// Mobile D-Pad
+$("btnFwd").onclick = () => move(1);
+$("btnBack").onclick = () => move(-1);
+$("btnLeft").onclick = () => turn(-1);
+$("btnRight").onclick = () => turn(1);
+
+// Keyboard Controls
+document.addEventListener("keydown", e => {
+  if (!$("overlay").classList.contains("hidden")) return;
+  switch (e.key.toLowerCase()) {
+    case "w":
+    case "arrowup":
+      e.preventDefault();
+      move(1);
+      break;
+    case "s":
+    case "arrowdown":
+      e.preventDefault();
+      move(-1);
+      break;
+    case "a":
+    case "arrowleft":
+      e.preventDefault();
+      turn(-1);
+      break;
+    case "d":
+    case "arrowright":
+      e.preventDefault();
+      turn(1);
+      break;
+    case "h":
+      hintOn = !hintOn;
+      render();
+      break;
+    case "q":
+      menu();
+      break;
+    case "p":
+      if (paused) {
+        $("overlay").classList.add("hidden");
+        paused = false;
+        active = true;
+        render();
+      } else {
+        pauseGame();
+      }
+      break;
+  }
+});
+
+// Initialize
+menu();
+renderHUD();
+renderMap();
+renderScene();
+window.addEventListener("resize", () => requestAnimationFrame(renderScene));
+</script>
+</body>
+</html>
